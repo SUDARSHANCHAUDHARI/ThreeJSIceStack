@@ -1,10 +1,20 @@
 # ThreeJSIceStack
 
+**Live demo:** https://icestack.sudarshantechlabs.com
+
 ![License: MIT](https://img.shields.io/badge/license-MIT-green) ![three.js r170](https://img.shields.io/badge/three.js-r170-black) ![cannon-es 0.20.0](https://img.shields.io/badge/cannon--es-0.20.0-lightblue) ![WebGL](https://img.shields.io/badge/platform-WebGL-blue)
 
 > Frosted ice cubes that drop, tumble and stack with real physics, then slowly melt into puddles, rendered live with three.js.
 
 ThreeJSIceStack is a single-page WebGL piece. Rounded cubes of frosted ice fall onto a walnut butcher-block kitchen island in a bright photographed loft kitchen, collide and pile up, and shrink as they melt, leaving irregular spills that dry up. Click anywhere to drop another cube.
+
+## Screenshots
+
+![ThreeJSIceStack screenshot 1](screenshots/screenshot-1.jpg)
+![ThreeJSIceStack screenshot 2](screenshots/screenshot-2.jpg)
+![ThreeJSIceStack screenshot 3](screenshots/screenshot-3.jpg)
+![ThreeJSIceStack screenshot 4](screenshots/screenshot-4.jpg)
+![ThreeJSIceStack screenshot 5](screenshots/screenshot-5.jpg)
 
 ## Overview
 
@@ -57,6 +67,22 @@ Requirements: a current browser with WebGL 2 and an internet connection. three.j
 - HTML and CSS, no framework and no build step
 - Font: Sora from Google Fonts
 - From [Poly Haven](https://polyhaven.com/) (CC0): the [Brown Photostudio 04](https://polyhaven.com/a/brown_photostudio_04) HDRI (1k HDR for the light, 4k JPG for the surroundings), and [Plank Flooring 04](https://polyhaven.com/a/plank_flooring_04) and [Long White Tiles](https://polyhaven.com/a/long_white_tiles) colour (2k), normal and roughness (1k) maps
+
+## Deployment
+
+Deployed to **Cloudflare Pages**, connected to this GitHub repo, at
+**https://icestack.sudarshantechlabs.com**. Every push to `main` deploys automatically.
+
+| Setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Framework preset | None |
+| Build command | (empty, there is no build) |
+| Build output directory | `/` |
+
+`_headers` adds the security headers. There is no `_redirects`: it is one page with no routes.
+
+**Visit counter.** `functions/api/visits.js` is a Cloudflare Pages Function at `/api/visits` (GET reads, POST adds one). The page counts one visit per browser per day and shows the total in the bottom-right corner. The count is stored in the shared D1 database `sudarshantechlabs-visits`, bound to the Pages project as `DB`, in the row `icestack`; the table creates itself. Without the binding, or on a local server, the counter simply stays hidden.
 
 ## License
 
