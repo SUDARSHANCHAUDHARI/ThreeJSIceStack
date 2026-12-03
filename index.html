@@ -358,6 +358,13 @@ function dropCube(x, z) {
   body.position.set(THREE.MathUtils.clamp(x, -HALF_X + s, HALF_X - s), 2.2 + Math.random() * 1.2, THREE.MathUtils.clamp(z, -HALF_Z + s, HALF_Z - s));   // lower drop: small cubes stay slow enough not to pass through each other
   body.quaternion.setFromEuler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
   body.angularVelocity.set((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+  // The draw loop reads the interpolated transform, and cannon-es only fills that in on a step.
+  // Seed it from the drop position, or the first frame of a new cube renders it at the world
+  // origin -- a visible pop through the middle of the island.
+  body.previousPosition.copy(body.position);
+  body.interpolatedPosition.copy(body.position);
+  body.previousQuaternion.copy(body.quaternion);
+  body.interpolatedQuaternion.copy(body.quaternion);
   world.addBody(body);
   const puddle = makePuddle();
   puddle.position.y = 0.004;
@@ -435,12 +442,18 @@ renderer.setAnimationLoop(() => {
       c.body.wakeUp();   // a sleeping body would hover where the bigger cube used to sit
       c.lastFit = c.age;
     }
-    c.mesh.position.copy(c.body.position);
-    c.mesh.quaternion.copy(c.body.quaternion);
+    // Draw the interpolated transform, not the raw body. The solver runs at a fixed 1/60 s, so on
+    // a 120 or 144 Hz screen consecutive frames would otherwise repeat one solver position and the
+    // fall would step instead of glide; cannon-es lerps previous -> current by the leftover
+    // accumulator for exactly this. Physics still decides where the cube is; this only decides
+    // where it is drawn between solver ticks.
+    const p = c.body.interpolatedPosition;
+    c.mesh.position.copy(p);
+    c.mesh.quaternion.copy(c.body.interpolatedQuaternion);
     // The puddle spreads under the cube while it rests on the floor.
-    const resting = c.body.position.y < size * 0.9;
-    c.puddle.position.x = c.body.position.x;
-    c.puddle.position.z = c.body.position.z;
+    const resting = p.y < size * 0.9;
+    c.puddle.position.x = p.x;
+    c.puddle.position.z = p.z;
     if (resting) c.puddle.scale.setScalar(Math.max(c.puddle.scale.x, 0.05 + c.s * 1.15 * m));
     if (m >= 1) removeCube(c);
   }
