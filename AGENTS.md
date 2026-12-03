@@ -61,7 +61,7 @@ A shader error only appears in the browser console, so serve the folder (`python
 
 Found by reading the code on 2026-11-12; nothing has been fixed. Parked until the owner finishes his manual test. Fix only what he confirms on screen. "Verified" means checked in the code and r170 source; the rest are reviewer findings or suspicions not yet seen in a browser.
 
-- Flicker (verified cause): `world.fixedStep(1/60, 5)` with raw `body.position`, so falling cubes stutter on 120/144 Hz screens. Use `interpolatedPosition`/`interpolatedQuaternion`.
+- ~~Flicker (verified cause): `world.fixedStep(1/60, 5)` with raw `body.position`, so falling cubes stutter on 120/144 Hz screens. Use `interpolatedPosition`/`interpolatedQuaternion`.~~ **Fixed 2026-12-04.** The draw loop reads `interpolatedPosition`/`interpolatedQuaternion`, and `dropCube` seeds both (plus `previousPosition`/`previousQuaternion`) from the drop position, because cannon-es only fills the interpolated transform in on a step and a new cube would otherwise be drawn at the world origin for one frame.
 - Flicker (suspicion): periodic `wakeUp()` may keep stacked cubes jittering; possible shadow acne (no `normalBias`).
 - Medium: puddles under cubes resting against the walls hang past the worktop edge.
 - Low: tiles squeezed on the base end face and worktop edges; stools are flat colour, not photo wood; free-fall check passes with 0.0009 m to spare.
