@@ -178,6 +178,21 @@ sun.shadow.intensity = 0.45;   // ice lets light through, so its shadow is pale
    means switching shadowMap.type to PCFShadowMap, which changes the look the owner signed off on;
    ask him first. */
 sun.shadow.bias = -0.0004;
+/* normalBias as well, because bias cannot do this job on its own: bias is a flat offset in depth, while
+   the acne on the cubes' own faces is slope-dependent -- a lit surface at an angle to the light spans
+   more than one shadow texel, so part of the texel's single depth sample sits behind the surface and
+   shadows it. normalBias instead offsets the shadow lookup along the surface normal, in WORLD units,
+   which is why the right value scales with how big a shadow texel is in the world.
+   Not picked by eye. The sibling page ThreeJSIceBreak already ships a working
+   sun.shadow.normalBias = 0.02 with a 16-unit-wide shadow camera at 2048, i.e. 16 / 2048 = 0.0078125
+   units per texel, i.e. 2.56 texels. This camera is 18 wide (-9..9) at the same 2048, so one texel is
+   18 / 2048 = 0.0087891 units, and the same proven ratio is 0.0087891 * 2.56 = 0.0225. The only
+   quantity that differs between the two pages is the world texel size, so that is the only thing
+   rescaled. 2.56 texels is more than the sqrt(2) a bare 45-degree slope error needs, which is right
+   here: both pages use PCFSoftShadowMap, whose kernel samples a one-texel neighbourhood and so widens
+   the effective footprint beyond the single texel. checks/shadow-check.mjs re-derives this from the
+   page, so changing mapSize or the camera extents without rescaling the bias fails. */
+sun.shadow.normalBias = 0.0225;
 scene.add(sun);
 
 // Photo maps for a box face w × h units, one repeat every `size` units; `turn` rotates them a quarter turn.
