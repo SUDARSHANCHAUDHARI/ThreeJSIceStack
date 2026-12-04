@@ -198,10 +198,48 @@ const photoMaps = (name, size, w, h, turn) => {
    walnut is mid-dark and warm so the blue-tinted ice stays easy to see on it. Poly Haven "Plank Flooring 04" (CC0):
    dark warm hardwood strips about 8 cm wide, 2 m (5.1 units) per repeat, turned so the strips run along the island.
    Its top face is the physics floor, y = 0. */
+const PLANK_TILE = 5.1;   // world units per repeat of the plank photo; the edge materials below share it
 const butcherMat = new THREE.MeshPhysicalMaterial({
-  ...photoMaps('plank_flooring_04', 5.1, TOP_W, TOP_D, true), roughness: 1, clearcoat: 0.6, clearcoatRoughness: 0.25,
+  ...photoMaps('plank_flooring_04', PLANK_TILE, TOP_W, TOP_D, true), roughness: 1, clearcoat: 0.6, clearcoatRoughness: 0.25,
 });
-const worktop = new THREE.Mesh(new RoundedBoxGeometry(TOP_W, TOP_T, TOP_D, 4, 0.05), butcherMat);
+/* The worktop's edges get their own materials, for the same reason the base's do: every face of the box
+   has UVs running 0..1, so one repeat for the whole box stretches the thin edge faces. Measured: one
+   plank repeat covered 0.23 units up the 0.186-tall edge instead of 5.1, so the grain was squeezed
+   22.58x -- far worse than the base's 1.78x, because the edge is only 0.22 thick against a 7 x 4.2 face.
+   An earlier note here said RoundedBoxGeometry carries no groups and so could not take a material array.
+   That was wrong, and unchecked: in r170 it carries six, one per face, 486 vertices each, and each one
+   holds exactly the triangles of a single axis -- checks/tile-check.mjs asserts both.
+   The spans are measured from the geometry rather than taken from TOP_W/TOP_T/TOP_D. The fillet makes a
+   face's UV span smaller than its nominal size, and not by a simple inset: this 7 x 0.22 x 4.2 top spans
+   6.538 x 0.186 x 3.915, so the three shortfalls differ. Measuring keeps this right if the worktop or the
+   fillet is ever resized. */
+function faceSpan(geo, groupIndex) {
+  const g = geo.groups[groupIndex];
+  const pos = geo.getAttribute('position'), uv = geo.getAttribute('uv');
+  let su = 0, nu = 0, sv = 0, nv = 0;
+  for (let t = g.start; t < g.start + g.count; t += 3) {
+    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+      const ia = t + a, ib = t + b;
+      const dw = Math.hypot(pos.getX(ia) - pos.getX(ib), pos.getY(ia) - pos.getY(ib), pos.getZ(ia) - pos.getZ(ib));
+      const du = Math.abs(uv.getX(ia) - uv.getX(ib)), dv = Math.abs(uv.getY(ia) - uv.getY(ib));
+      if (du > 1e-6 && dv < 1e-9) { su += dw / du; nu++; }    // an edge running purely along u
+      if (dv > 1e-6 && du < 1e-9) { sv += dw / dv; nv++; }    // and purely along v
+    }
+  }
+  return { u: su / nu, v: sv / nv };
+}
+const topGeo = new RoundedBoxGeometry(TOP_W, TOP_T, TOP_D, 4, 0.05);
+// `turn` as on the top, so the planks run along the island on the long sides too, not up the 0.22 edge.
+const edgeMat = (s) => new THREE.MeshPhysicalMaterial({
+  ...photoMaps('plank_flooring_04', PLANK_TILE, s.u, s.v, true),
+  roughness: 1, clearcoat: 0.6, clearcoatRoughness: 0.25,
+});
+const topEndMat = edgeMat(faceSpan(topGeo, 0));    // +x and -x: the two ends
+const topSideMat = edgeMat(faceSpan(topGeo, 4));   // +z and -z: front and back
+/* The top and bottom keep `butcherMat` untouched, with its nominal TOP_W x TOP_D repeat. That face is the
+   look the owner signed off on; the measured span would shift it slightly for no benefit, and the bottom
+   is never seen. */
+const worktop = new THREE.Mesh(topGeo, [topEndMat, topEndMat, butcherMat, butcherMat, topSideMat, topSideMat]);
 worktop.position.y = -TOP_T / 2;
 worktop.receiveShadow = true;
 worktop.castShadow = true;
