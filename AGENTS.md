@@ -8,7 +8,9 @@ ThreeJSIceStack is a single static page, `index.html`, plus eight files in `text
 
 - Cubes fall, settle on the floor and stay inside the four wall planes. None may end up outside or below the floor.
 - Each cube melts over 45 to 75 seconds. Its physics box is refitted as it shrinks and the body is woken, so it never hovers.
-- A puddle grows under each resting cube and dries up after the cube is gone.
+- A puddle grows under each resting cube and dries up after the cube is gone. It never hangs off the worktop: the cubes are penned in at `HALF_X` 3.0 / `HALF_Z` 1.9 while the top reaches 3.5 × 2.1, and a full-grown puddle reaches 0.810 from its centre, so four clipping planes in `PUDDLE_CLIP` cut it at the edge (`EDGE_R` inside the fillet). They need `renderer.localClippingEnabled = true`, and they must stay **below** the `controls` marker — `physics-check.mjs` runs everything between the `ice` and `controls` markers on its own, where `TOP_W` does not exist.
+- The island base's tiles are their real size on every face. Each `BoxGeometry` face has its own 0..1 UV, so one repeat for the whole mesh squeezed the ends by 1.78×; the base takes a six-material array in face order `+x, -x, +y, -y, +z, -z`. The worktop cannot do this — `RoundedBoxGeometry` carries no groups — so its thin side faces still stretch the plank map.
+- Stools use the plank photo maps with a warm tint, not a flat colour, at their own repeat: the worktop's 5.1 units per repeat would put a thirtieth of a plank on a seat.
 - Cubes are about 0.28 across, roughly 26 to the island's width. The owner found 0.62 far too big for the counter. At most 70 cubes; the oldest is removed first.
 - Everything behind the ice stays opaque, because three.js's transmission pass only sees opaque objects.
 - The light is Poly Haven's Brown Photostudio 04 HDRI (CC0), stored as base64 text in `textures/brown_photostudio_04_1k.hdr.b64.txt`. The page fetches it, decodes it to bytes and loads it with `RGBELoader` from a blob URL into `scene.environment`. No `RoomEnvironment`.
@@ -44,6 +46,10 @@ node physics-check.mjs              # exit 0: free fall matches g t² / 2; 18 cu
 node physics-check.mjs --control    # exit 1: gravity halved in the page code must fail
 node hdr-check.mjs                  # exit 0: the HDR text decodes to a 2:1 image; prints the direction of its brightest pixels (the window)
 node hdr-check.mjs --control        # exit 1: the same bytes without the Radiance header must fail
+node puddle-check.mjs               # exit 0: a full-grown puddle reaches 0.810; the clipping planes keep all of it on the worktop
+node puddle-check.mjs --control     # exit 1: no clipping planes, so 0.426 of puddle hangs off the edge
+node tile-check.mjs                 # exit 0: one tile repeat covers 3.26 units on all six faces of the base
+node tile-check.mjs --control       # exit 1: the old single repeat squeezes the end faces 1.78x
 ```
 
 `physics-check.mjs` cuts the page's own code from "ice: rounded cubes" up to "controls" and runs it with a seeded random and a stub scene, so keep those two section comments. `hdr-check.mjs` also takes the text path and the original Poly Haven `.hdr` to confirm they match byte for byte.
@@ -64,7 +70,7 @@ Found by reading the code on 2026-11-12; nothing has been fixed. Parked until th
 
 - ~~Flicker (verified cause): `world.fixedStep(1/60, 5)` with raw `body.position`, so falling cubes stutter on 120/144 Hz screens. Use `interpolatedPosition`/`interpolatedQuaternion`.~~ **Fixed 2026-12-04.** The draw loop reads `interpolatedPosition`/`interpolatedQuaternion`, and `dropCube` seeds both (plus `previousPosition`/`previousQuaternion`) from the drop position, because cannon-es only fills the interpolated transform in on a step and a new cube would otherwise be drawn at the world origin for one frame.
 - Flicker (suspicion): periodic `wakeUp()` may keep stacked cubes jittering; possible shadow acne (no `normalBias`).
-- Medium: puddles under cubes resting against the walls hang past the worktop edge.
-- Low: tiles squeezed on the base end face and worktop edges; stools are flat colour, not photo wood; free-fall check passes with 0.0009 m to spare.
+- ~~Medium: puddles under cubes resting against the walls hang past the worktop edge.~~ **Fixed 2026-12-04.** Measured, not assumed: a full-grown puddle reaches 0.810 from its centre, and a cube against a wall rests at x 2.839 / z 1.739, so the water passed the worktop by 0.149 on x and **0.449 on z**. Four clipping planes cut it at the edge. Covered by `checks/puddle-check.mjs`, with `--control`.
+- Low: tiles squeezed on the base end face ~~and worktop edges~~; ~~stools are flat colour, not photo wood~~; free-fall check passes with 0.0009 m to spare. **Base end faces fixed 2026-12-04** — a six-material array, one repeat per face; the control reproduces the finding's squeeze exactly at 1.78×, and the fix measures 0.00% error on all six faces (`checks/tile-check.mjs`). **Stools fixed 2026-12-04** — plank photo maps at a stool-scale repeat with a warm tint. **The worktop edges are not fixed and cannot be fixed this way:** `RoundedBoxGeometry` carries no groups, so it takes one material for the whole box; it needs a different geometry or triplanar mapping. **The 0.0009 m free-fall margin is untouched** — that is a tolerance in `physics-check.mjs`, not a defect in the page.
 - ~~Low (verified): `shadow.radius` does nothing with `PCFSoftShadowMap` in r170; the soft branch never reads `shadowRadius`.~~ **Fixed 2026-12-04.** Confirmed in the r170 shader: `getShadow`'s `SHADOWMAP_TYPE_PCF_SOFT` branch uses a bare `texelSize` and never reads `shadowRadius`, which appears only in the `SHADOWMAP_TYPE_PCF` branch. The dead line was deleted and a comment left in its place. `shadow.intensity`, next to it, is a separate uniform and does work.
-- Low: `RGBELoader().load` has no onError, so a failed HDR shows no message and the blob URL is never revoked.
+- ~~Low: `RGBELoader().load` has no onError, so a failed HDR shows no message and the blob URL is never revoked.~~ **Fixed 2026-12-04.** `load` has an onError that revokes the blob URL and logs; the surrounding `fetch().catch` cannot see a loader failure.

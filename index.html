@@ -126,6 +126,11 @@ fetch('textures/brown_photostudio_04_1k.hdr.b64.txt')
       hdr.mapping = THREE.EquirectangularReflectionMapping;
       scene.environment = hdr;
       URL.revokeObjectURL(url);
+    }, undefined, (err) => {
+      // Without this the blob URL leaks and a bad decode is silent: the ice loses the light it is lit
+      // by and nothing says why. The fetch's own .catch cannot see a RGBELoader failure.
+      URL.revokeObjectURL(url);
+      console.error('Ice Stack: the studio HDR did not decode; the ice will not be lit by the room.', err);
     });
   })
   .catch((err) => console.error('Ice Stack: textures/brown_photostudio_04_1k.hdr.b64.txt did not load.', err));
@@ -205,9 +210,21 @@ scene.add(worktop);
 // Island base: tall, thin white tiles in vertical stacks, as in the reference. Poly Haven "Long White Tiles" (CC0),
 // 1.27 m (3.26 units) per repeat.
 const BASE_H = -TOP_T - FLOOR_Y;
+/* One repeat for the whole box squeezed the tiles on the end faces. Every face of a BoxGeometry has
+   its own UV running 0..1, so a single repeat of [W/size, H/size] puts the full width's worth of tiles
+   across the 3.7-deep ends as well: they came out 6.6 / 3.7 = 1.78x too narrow. BoxGeometry does carry
+   one group per face, in the order +x, -x, +y, -y, +z, -z, so each pair gets its own repeat and the
+   tiles keep their real size and their vertical stacking everywhere. Checked by checks/tile-check.mjs. */
+const BASE_W = TOP_W - 0.4, BASE_D = TOP_D - 0.5, TILE = 3.26;
+const tileMat = (w, h) => new THREE.MeshPhysicalMaterial({
+  ...photoMaps('long_white_tiles', TILE, w, h), roughness: 1, clearcoat: 0.6, clearcoatRoughness: 0.2,
+});
+const sideMat = tileMat(BASE_D, BASE_H);     // the two ends: depth across, height up
+const capMat = tileMat(BASE_W, BASE_D);      // top and bottom, both hidden
+const faceMat = tileMat(BASE_W, BASE_H);     // front and back, the faces that were already right
 const base = new THREE.Mesh(
-  new THREE.BoxGeometry(TOP_W - 0.4, BASE_H, TOP_D - 0.5),
-  new THREE.MeshPhysicalMaterial({ ...photoMaps('long_white_tiles', 3.26, TOP_W - 0.4, BASE_H), roughness: 1, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
+  new THREE.BoxGeometry(BASE_W, BASE_H, BASE_D),
+  [sideMat, sideMat, capMat, capMat, faceMat, faceMat],
 );
 base.position.y = FLOOR_Y + BASE_H / 2;
 base.receiveShadow = true;
@@ -215,7 +232,18 @@ base.castShadow = true;
 scene.add(base);
 
 // Three light oak stools in front of the island, seats below the counter.
-const stoolMat = new THREE.MeshStandardMaterial({ color: 0xc9a27a, roughness: 0.55 });
+/* Photo wood, not a flat colour: the repo already ships the plank maps and has a rule against a plain
+   surface where a photo texture exists. The repeat is set for stool parts, not for the island -- the
+   worktop's 5.1 units per repeat would put a thirtieth of a plank on a 0.68-wide seat, which reads as
+   flat colour again. The warm tint multiplies the walnut map up to the light oak of the reference
+   photos, so the stools stay lighter than the butcher block above them. */
+const stoolRep = [0.55, 0.55];
+const stoolMat = new THREE.MeshStandardMaterial({
+  map: load('plank_flooring_04_diff_2k.jpg', true, stoolRep),
+  normalMap: load('plank_flooring_04_nor_gl_1k.jpg', false, stoolRep),
+  roughnessMap: load('plank_flooring_04_rough_1k.jpg', false, stoolRep),
+  color: 0xd9b485, roughness: 0.55,
+});
 for (const sx of [-1.7, 0, 1.7]) {
   const stool = new THREE.Group();
   const seatY = -0.78;
@@ -387,6 +415,28 @@ function dropRandom(n, gap = 180) {
 }
 
 /* ---------- controls ---------- */
+
+/* Keep the puddles on the worktop. The puddle is a disc centred under its cube, and the cubes are
+   penned in by walls at HALF_X 3.0 and HALF_Z 1.9 while the worktop reaches 3.5 by 2.1. A cube
+   resting against a wall sits at 2.839 or 1.739, and a full-grown puddle reaches 0.827 further, so it
+   hung 0.166 past the long edge and 0.466 past the front -- water floating in the air beside the
+   island. These four planes cut it off at the worktop instead, which is what a spill reaching the edge
+   of a counter looks like. EDGE_R backs off RoundedBoxGeometry's 0.05 fillet so the cut lands on the
+   flat top, not on the rounded lip.
+
+   Below the "controls" marker on purpose: checks/physics-check.mjs runs everything between the "ice"
+   and "controls" markers on its own, where TOP_W and TOP_D do not exist. Keep this block out of there.
+   Measured by checks/puddle-check.mjs. */
+const EDGE_R = 0.05;
+const PUDDLE_CLIP = [
+  new THREE.Plane(new THREE.Vector3(-1, 0, 0), TOP_W / 2 - EDGE_R),
+  new THREE.Plane(new THREE.Vector3(1, 0, 0), TOP_W / 2 - EDGE_R),
+  new THREE.Plane(new THREE.Vector3(0, 0, -1), TOP_D / 2 - EDGE_R),
+  new THREE.Plane(new THREE.Vector3(0, 0, 1), TOP_D / 2 - EDGE_R),
+];
+waterMat.clippingPlanes = PUDDLE_CLIP;
+renderer.localClippingEnabled = true;   // without this three.js ignores material.clippingPlanes
+
 const raycaster = new THREE.Raycaster();
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const hit = new THREE.Vector3();
