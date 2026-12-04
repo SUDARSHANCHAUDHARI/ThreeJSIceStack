@@ -167,7 +167,11 @@ sun.shadow.camera.left = -9; sun.shadow.camera.right = 9;
 sun.shadow.camera.top = 9; sun.shadow.camera.bottom = -9;
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 25;
 sun.shadow.intensity = 0.45;   // ice lets light through, so its shadow is pale
-sun.shadow.radius = 4;
+/* No shadow.radius here. With PCFSoftShadowMap, r170's getShadow samples a fixed one-texel kernel and
+   never reads shadowRadius -- only the PCF branch and point lights do -- so setting it did nothing at
+   all. Note that shadow.intensity above is a different thing and does work. Widening these shadows
+   means switching shadowMap.type to PCFShadowMap, which changes the look the owner signed off on;
+   ask him first. */
 sun.shadow.bias = -0.0004;
 scene.add(sun);
 
