@@ -59,7 +59,7 @@ node shadow-check.mjs --control     # exit 1: the same page with the normalBias 
 
 `physics-check.mjs` cuts the page's own code from "ice: rounded cubes" up to "controls" and runs it with a seeded random and a stub scene, so keep those two section comments. `hdr-check.mjs` also takes the text path and the original Poly Haven `.hdr` to confirm they match byte for byte.
 
-A shader error only appears in the browser console, so serve the folder (`python3 -m http.server`) and ask the owner to confirm the render. Do not use browser automation, screenshots, recordings or traces unless the project owner explicitly authorizes that exact action in the current request.
+A shader error only appears in the browser console, so serve the folder (`python3 -m http.server -b 127.0.0.1`) and ask the owner to confirm the render. The bind address is not optional: `http.server` listens on every interface by default and serves dot-directories, so without it anyone on the same network can read the whole repository folder, generated local state and caches included. Do not use browser automation, screenshots, recordings or traces unless the project owner explicitly authorizes that exact action in the current request.
 
 ## Repository safety
 
