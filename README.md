@@ -1,6 +1,6 @@
 # ThreeJSIceStack
 
-**Live demo:** https://icestack.sudarshantechlabs.com
+**Live demo:** https://icestack.three.sudarshantechlabs.com
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green) ![three.js r170](https://img.shields.io/badge/three.js-r170-black) ![cannon-es 0.20.0](https://img.shields.io/badge/cannon--es-0.20.0-lightblue) ![WebGL](https://img.shields.io/badge/platform-WebGL-blue)
 
@@ -70,8 +70,8 @@ Requirements: a current browser with WebGL 2 and an internet connection. three.j
 
 ## Deployment
 
-Deployed to **Cloudflare Pages**, connected to this GitHub repo, at
-**https://icestack.sudarshantechlabs.com**. Every push to `main` deploys automatically.
+Served by the shared **threejs-sites** Cloudflare Worker at
+**https://icestack.three.sudarshantechlabs.com**. A push to `main` does not deploy: after a change, redeploy from the `stl-edge` repo.
 
 | Setting | Value |
 | --- | --- |
